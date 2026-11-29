@@ -18,7 +18,6 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 const mockFindFirst = vi.mocked(prisma.usage.findFirst)
-const mockFindUnique = vi.mocked(prisma.usage.findUnique)
 const mockTransaction = vi.mocked(prisma.$transaction)
 
 const context = (id: string) => ({ params: Promise.resolve({ id }) })

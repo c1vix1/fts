@@ -82,6 +82,7 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
 - `src/lib/auth.ts` — `hashPassword`/`verifyPassword` (bcryptjs), JWT sign/verify (jose), `getSession`/`requireUser`, cookie helpers, `userCount`.
 - `src/middleware.ts` — protects all routes except `/`, `/login`, `/setup`, `/register`, `/api/auth/*`; redirects unauthenticated to `/`; redirects authenticated away from login.
 - API routes: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/setup-allowed`, `POST /api/auth/setup` (bootstrap first admin + backfill legacy filaments).
+- Admin-only user management: `GET/POST /api/auth/users`, `PUT/DELETE /api/auth/users/[id]`, and `/admin/users` page.
 - All data API routes now filter by the logged-in user's `userId`.
 
 ### Docker / Deployment
@@ -139,7 +140,8 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
    - Pages: `/` login, `/setup` one-time bootstrap (creates first admin + backfills legacy filaments), `/home` (moved inventory).
    - API: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/setup-allowed`, `POST /api/auth/setup`.
    - All data API routes (`/api/filaments`, `/api/usages`, `/api/opentag3d/resolve`) filter by the logged-in user's `userId`.
-   - Navigation shows signed-in user and a Sign out button.
+   - Admin-only user management: `GET/POST /api/auth/users`, `PUT/DELETE /api/auth/users/[id]`, `/admin/users` page (create, reset password, set admin, delete; can't delete self). No public registration.
+   - Navigation shows signed-in user, a Sign out button, and an admin Users link.
 
 *Last verified status: `npm run lint`, `npm run typecheck`, `npm test` (14 files, 54 tests), and `npm run build` all pass. Recent sessions: fixed the 3 known bugs, completed the filament inventory overhaul (location tracking, HEX colours, search/filters, dismissible low-stock banner, last-used display, mobile nav, self-hosted font, client-side load timeout, popup stability), added NFC read/write support, and added multi-user authentication (login/setup, protected routes, data isolation).*
 

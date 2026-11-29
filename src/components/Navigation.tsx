@@ -15,6 +15,7 @@ export function Navigation() {
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [user, setUser] = useState<string | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {
     setIsOpen(false)
@@ -23,7 +24,7 @@ export function Navigation() {
   useEffect(() => {
     fetch('/api/auth/me')
       .then(res => (res.ok ? res.json() : null))
-      .then(data => { if (data?.username) setUser(data.username) })
+      .then(data => { if (data?.username) { setUser(data.username); setIsAdmin(Boolean(data.isAdmin)) } })
       .catch(() => {})
   }, [])
 
@@ -58,6 +59,18 @@ export function Navigation() {
                 {item.name}
               </Link>
             ))}
+            {isAdmin && (
+              <Link
+                href="/admin/users"
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  pathname === '/admin/users'
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                Users
+              </Link>
+            )}
             {user && (
               <button
                 type="button"
