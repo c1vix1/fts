@@ -1,8 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:20-slim AS base
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
+FROM node:20 AS base
 WORKDIR /app
 
 FROM base AS deps
@@ -48,4 +46,4 @@ RUN mkdir -p /data && chown -R nextjs:nodejs /data /app
 USER nextjs
 
 EXPOSE 3000
-ENTRYPOINT ["/bin/sh", "-c", "node node_modules/prisma/build/index.js db push --skip-generate --accept-data-loss && exec node server.js"]
+ENTRYPOINT ["/bin/sh", "-c", "node node_modules/prisma/build/index.js db push --skip-generate --accept-data-loss || echo 'db push failed; continuing with existing database'; exec node server.js"]
