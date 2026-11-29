@@ -41,10 +41,11 @@ npm run db:studio    # Open Prisma Studio
 ## 4. Architecture & File Map
 
 ### Database (`prisma/schema.prisma` & `src/lib/prisma.ts`)
+- **`User`** (new): `id` (cuid), `username` (unique), `passwordHash`, `isAdmin` (default false), `createdAt`, `updatedAt`, `filaments[]`.
 - **`Filament`**:
-  - `id` (cuid), `name`, `brand`, `material`, `color`, `colorHex?` (resolved swatch colour), `diameter` (default `1.75`), `weight` (default `1000`), `remaining` (default `1000`), `price?`, `purchaseDate?`, `notes?`, `tagId?` (`@unique`, nullable OpenTag3D tag identifier), `location` (default `Storage` — `AMS` / `External` / `Storage` / `Used`), `locationDetail?` (zone/slot text), `createdAt`, `updatedAt`, `usages[]`.
-  - Indexes on `brand`, `material`, `color`, `location`.
-  - Note: SQLite URL is currently hardcoded as `"file:./dev.db"` in `prisma/schema.prisma` — needs migration to `env("DATABASE_URL")` for Docker/ENV support.
+  - `id` (cuid), `userId?` (nullable, FK to `User`, cascade delete), `name`, `brand`, `material`, `color`, `colorHex?`, `diameter` (default `1.75`), `weight` (default `1000`), `remaining` (default `1000`), `price?`, `purchaseDate?`, `notes?`, `tagId?` (`@unique`), `location` (default `Storage`), `locationDetail?`, `createdAt`, `updatedAt`, `usages[]`.
+  - Indexes on `userId`, `brand`, `material`, `color`, `location`.
+  - Note: SQLite URL is configured via `env("DATABASE_URL")` (see Docker section).
 - **`Usage`**:
   - `id` (cuid), `filamentId` (cascade delete on `Filament`), `amount`, `project?`, `notes?`, `usedAt`, `createdAt`.
   - Indexes on `filamentId`, `usedAt`.
@@ -77,6 +78,12 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
 - `normalizeHex`, `resolveColorHex`, `colorNameForHex`, `normalizeColorHex`, `normalizeLocation`, `normalizeLocationDetail`, `isLowStock`, `getLocationOption`, `isFilamentLocation`.
 - Used by `FilamentForm`, `FilamentCard`, the filament API routes, and `opentag3d.ts`.
 
+### Auth (`src/lib/auth.ts`, `src/middleware.ts`, `src/app/api/auth/*`)
+- `src/lib/auth.ts` — `hashPassword`/`verifyPassword` (bcryptjs), JWT sign/verify (jose), `getSession`/`requireUser`, cookie helpers, `userCount`.
+- `src/middleware.ts` — protects all routes except `/`, `/login`, `/setup`, `/register`, `/api/auth/*`; redirects unauthenticated to `/`; redirects authenticated away from login.
+- API routes: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/setup-allowed`, `POST /api/auth/setup` (bootstrap first admin + backfill legacy filaments).
+- All data API routes now filter by the logged-in user's `userId`.
+
 ### Docker / Deployment
 - `next.config.js` — `output: 'standalone'`.
 - `Dockerfile` — multi-stage build (deps → builder → runner), full `node:20` base (OpenSSL included), non-root user, copies standalone + static + Prisma CLI for runtime `db push` (non-fatal). (Requires `public/` to exist; added `public/.gitkeep`.)
@@ -90,9 +97,12 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
 
 ### Pages & Components
 - `src/app/layout.tsx` — Root layout with `Navigation` and self-hosted `Inter` font (latin + latin-ext, `next/font/local`).
-- `src/app/page.tsx` -> `src/components/FilamentList.tsx` — Inventory dashboard with search + filters (material, brand, color, location, low stock), dismissible low-stock banner, Add/Edit modal (`FilamentForm.tsx`), cards (`FilamentCard.tsx`), QR modal (`FilamentQrModal.tsx`).
+- `src/app/page.tsx` — Login page (username/password). Redirects to `/home` when authenticated.
+- `src/app/setup/page.tsx` — One-time bootstrap: creates the first admin account (only when zero users exist) and backfills legacy filaments.
+- `src/app/home/page.tsx` — Inventory dashboard (moved from `/`); renders `FilamentList`.
+- `src/components/FilamentList.tsx` — Inventory dashboard with search + filters (material, brand, color, location, low stock), dismissible low-stock banner, Add/Edit modal (`FilamentForm.tsx`), cards (`FilamentCard.tsx`), QR modal (`FilamentQrModal.tsx`).
 - `src/app/usage/page.tsx` — Record Usage & Usage History tabs (`UsageForm.tsx`, `UsageHistory.tsx`, Quick Record sidebar).
-- `src/app/scan/page.tsx` -> `src/components/QrScanner.tsx` — Live camera QR scanner (`jsqr`), QR image upload, paste/hardware scanner input, spool matching/linking/creation, and direct usage logging.
+- `src/app/scan/page.tsx` -> `src/components/QrScanner.tsx` — Live camera QR scanner (`jsqr`), QR image upload, paste/hardware scanner input, spool matching/linking/creation, and direct usage logging. Scan results open in a `Modal` with Info/Record-usage tabs.
 - `src/components/Navigation.tsx` — Sticky top nav (`Inventory`, `Record Usage`, `Scan QR`).
 - `src/components/Modal.tsx` — Shared dialog shell: React portal into `document.body`, Escape-to-close, body scroll lock, and a bottom-sheet layout on phones. Use this for every popup (never nest a `fixed inset-0` overlay inside a `space-y-*` container).
 - `src/components/NfcControls.tsx` — Web NFC read (text/URL/`application/opentag3d` binary) and write (OpenTag3D JSON as text record) with unsupported-browser messaging.
@@ -122,8 +132,16 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
    - **Location detail as dropdowns**: AMS uses Zone (AMS 1–4) + Spool (Slot 1–4) selects; Storage uses Zone/Spool selects; External keeps a free-text field. Location detail and notes revert to their previous value if cleared (cannot be emptied once set).
    - **NFC (read + write)**: `NfcControls` component using `NDEFReader` — reads text/URL/`application/opentag3d` binary records and feeds them into the existing scan flow; writes the OpenTag3D JSON payload as a text record. Integrated into `/scan` and the QR modal, with unsupported-browser messaging.
    - Untracked `.next`/`prisma/dev.db` and replaced the one-line `.gitignore`.
+4. **Authentication System (multi-user)**:
+   - Added `User` model (username, passwordHash, isAdmin) and nullable `userId` FK on `Filament` (cascade delete).
+   - Auth lib: bcryptjs password hashing, JWT sessions (jose) in httpOnly cookies, `getSession`/`requireUser`.
+   - Middleware protects all routes except `/`, `/login`, `/setup`, `/register`, `/api/auth/*`; redirects unauthenticated to `/`.
+   - Pages: `/` login, `/setup` one-time bootstrap (creates first admin + backfills legacy filaments), `/home` (moved inventory).
+   - API: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/setup-allowed`, `POST /api/auth/setup`.
+   - All data API routes (`/api/filaments`, `/api/usages`, `/api/opentag3d/resolve`) filter by the logged-in user's `userId`.
+   - Navigation shows signed-in user and a Sign out button.
 
-*Last verified status: `npm run lint`, `npm run typecheck`, `npm test` (14 files, 54 tests), and `npm run build` all pass. Recent sessions: fixed the 3 known bugs, completed the filament inventory overhaul (location tracking, HEX colours, search/filters, dismissible low-stock banner, last-used display, mobile nav, self-hosted font, client-side load timeout, popup stability), and added NFC read/write support.*
+*Last verified status: `npm run lint`, `npm run typecheck`, `npm test` (14 files, 54 tests), and `npm run build` all pass. Recent sessions: fixed the 3 known bugs, completed the filament inventory overhaul (location tracking, HEX colours, search/filters, dismissible low-stock banner, last-used display, mobile nav, self-hosted font, client-side load timeout, popup stability), added NFC read/write support, and added multi-user authentication (login/setup, protected routes, data isolation).*
 
 ---
 

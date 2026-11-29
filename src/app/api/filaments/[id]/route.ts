@@ -1,25 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/lib/auth'
 import {
   normalizeColorHex,
   normalizeLocation,
   normalizeLocationDetail,
 } from '@/lib/filament-options'
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params
-    const filament = await prisma.filament.findUnique({ where: { id } })
-    if (!filament) {
-      return NextResponse.json({ error: 'Filament not found' }, { status: 404 })
-    }
-    return NextResponse.json(filament)
-  } catch {
-    return NextResponse.json({ error: 'Failed to fetch filament' }, { status: 500 })
-  }
+function unauthorized() {
+  return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
 }
 
 function isUniqueConstraintError(error: unknown): boolean {
@@ -31,12 +20,41 @@ function isUniqueConstraintError(error: unknown): boolean {
   )
 }
 
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getSession()
+    if (!user) return unauthorized()
+
+    const { id } = await params
+    const filament = await prisma.filament.findFirst({
+      where: { id, userId: user.id },
+    })
+    if (!filament) {
+      return NextResponse.json({ error: 'Filament not found' }, { status: 404 })
+    }
+    return NextResponse.json(filament)
+  } catch {
+    return NextResponse.json({ error: 'Failed to fetch filament' }, { status: 500 })
+  }
+}
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await getSession()
+    if (!user) return unauthorized()
+
     const { id } = await params
+    const existing = await prisma.filament.findFirst({ where: { id, userId: user.id } })
+    if (!existing) {
+      return NextResponse.json({ error: 'Filament not found' }, { status: 404 })
+    }
+
     const body = await request.json()
     const tagIdUpdate =
       body.tagId !== undefined
@@ -87,7 +105,14 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await getSession()
+    if (!user) return unauthorized()
+
     const { id } = await params
+    const existing = await prisma.filament.findFirst({ where: { id, userId: user.id } })
+    if (!existing) {
+      return NextResponse.json({ error: 'Filament not found' }, { status: 404 })
+    }
     await prisma.filament.delete({ where: { id } })
     return NextResponse.json({ success: true })
   } catch {

@@ -25,6 +25,7 @@ describe('/api/filaments', () => {
       const filaments = [
         {
           id: 'fil-1',
+          userId: null,
           name: 'Silk PLA Gold',
           brand: 'Sunlu',
           material: 'PLA',
@@ -51,6 +52,7 @@ describe('/api/filaments', () => {
 
       expect(response.status).toBe(200)
       expect(mockFindMany).toHaveBeenCalledWith({
+        where: { userId: 'test-user' },
         orderBy: { createdAt: 'desc' },
         include: {
           usages: {
@@ -80,6 +82,7 @@ describe('/api/filaments', () => {
     it('creates a filament with default diameter, weight, and remaining', async () => {
       const created = {
         id: 'fil-2',
+        userId: null,
         name: 'Matte Black PLA',
         brand: 'eSun',
         material: 'PLA',
@@ -118,6 +121,7 @@ describe('/api/filaments', () => {
       expect(response.status).toBe(201)
       expect(mockCreate).toHaveBeenCalledWith({
         data: {
+          userId: 'test-user',
           name: 'Matte Black PLA',
           brand: 'eSun',
           material: 'PLA',
@@ -141,6 +145,7 @@ describe('/api/filaments', () => {
       const purchaseDate = '2026-01-15'
       const created = {
         id: 'fil-3',
+        userId: null,
         name: 'PETG Blue',
         brand: 'Prusament',
         material: 'PETG',
@@ -185,6 +190,7 @@ describe('/api/filaments', () => {
       expect(response.status).toBe(201)
       expect(mockCreate).toHaveBeenCalledWith({
         data: {
+          userId: 'test-user',
           name: 'PETG Blue',
           brand: 'Prusament',
           material: 'PETG',

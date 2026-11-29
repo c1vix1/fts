@@ -16,7 +16,7 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'Filament Tracking System',
+  title: 'Crates — Filament Tracking',
   description: 'Track your 3D printing filaments',
 }
 

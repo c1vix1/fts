@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { generateOpenTag3DId } from '@/lib/opentag3d'
+import { getSession } from '@/lib/auth'
 import {
   normalizeColorHex,
   normalizeLocation,
   normalizeLocationDetail,
 } from '@/lib/filament-options'
+
+function unauthorized() {
+  return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+}
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -18,9 +23,15 @@ function isUniqueConstraintError(error: unknown): boolean {
 
 export async function GET(request: NextRequest) {
   try {
+    const user = await getSession()
+    if (!user) return unauthorized()
+
     const tagId = new URL(request.url).searchParams.get('tagId')
     const filaments = await prisma.filament.findMany({
-      ...(tagId ? { where: { tagId } } : {}),
+      where: {
+        userId: user.id,
+        ...(tagId ? { tagId } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       include: {
         usages: {
@@ -38,6 +49,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const user = await getSession()
+    if (!user) return unauthorized()
+
     const body = await request.json()
     const tagId =
       typeof body.tagId === 'string' && body.tagId.trim()
@@ -45,6 +59,7 @@ export async function POST(request: NextRequest) {
         : generateOpenTag3DId(typeof body.material === 'string' ? body.material : undefined)
     const filament = await prisma.filament.create({
       data: {
+        userId: user.id,
         name: body.name,
         brand: body.brand,
         material: body.material,

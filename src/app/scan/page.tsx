@@ -7,6 +7,7 @@ import { QrScanner } from '@/components/QrScanner'
 import { UsageForm } from '@/components/UsageForm'
 import { FilamentForm } from '@/components/FilamentForm'
 import { NfcControls } from '@/components/NfcControls'
+import { Modal } from '@/components/Modal'
 import { buildOpenTag3DJson } from '@/lib/opentag3d'
 import { resolveColorHex } from '@/lib/filament-options'
 
@@ -214,28 +215,24 @@ export default function ScanPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div>
-            <QrScanner onScan={handleScan} isResolving={isResolving} />
-            <div className="mt-4">
-              <NfcControls
-                payload={nfcPayload}
-                onRead={handleScan}
-                disabled={isResolving}
-              />
-            </div>
+        <div className="max-w-3xl mx-auto space-y-6">
+          <QrScanner onScan={handleScan} isResolving={isResolving} />
+          <div className="mt-4">
+            <NfcControls
+              payload={nfcPayload}
+              onRead={handleScan}
+              disabled={isResolving}
+            />
           </div>
+        </div>
 
-          <div className="space-y-6">
-            {!resolveResult ? (
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-gray-500">
-                <p className="font-medium text-gray-900 mb-1">Waiting for OpenTag3D QR scan</p>
-                <p className="text-sm">
-                  Supports OpenTag3D JSON, Web API URLs, and Base64/Hex binary payloads (`application/opentag3d`).
-                </p>
-              </div>
-            ) : (
-              <>
+        {resolveResult && (
+          <Modal
+            title="Scanned OpenTag3D Tag"
+            onClose={() => setResolveResult(null)}
+            size="lg"
+          >
+            <>
                 <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
                   <div className="flex items-start justify-between gap-4 mb-4">
                     <div>
@@ -472,9 +469,8 @@ export default function ScanPage() {
                   </div>
                 )}
               </>
-            )}
-          </div>
-        </div>
+          </Modal>
+        )}
       </div>
     </main>
   )

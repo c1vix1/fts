@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/lib/auth'
+
+function unauthorized() {
+  return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+}
 
 export async function GET(request: NextRequest) {
   try {
+    const user = await getSession()
+    if (!user) return unauthorized()
+
     const { searchParams } = new URL(request.url)
     const filamentId = searchParams.get('filamentId')
     const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : undefined
 
-    const where = filamentId ? { filamentId } : {}
+    const where: { filamentId?: string; filament?: { userId: string } } = { filament: { userId: user.id } }
+    if (filamentId) where.filamentId = filamentId
 
     const usages = await prisma.usage.findMany({
       where,
@@ -27,6 +36,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const user = await getSession()
+    if (!user) return unauthorized()
+
     const body = await request.json()
     const { filamentId, amount, project, notes, usedAt } = body
 
@@ -34,7 +46,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Filament ID and positive amount are required' }, { status: 400 })
     }
 
-    const filament = await prisma.filament.findUnique({ where: { id: filamentId } })
+    const filament = await prisma.filament.findFirst({ where: { id: filamentId, userId: user.id } })
     if (!filament) {
       return NextResponse.json({ error: 'Filament not found' }, { status: 404 })
     }

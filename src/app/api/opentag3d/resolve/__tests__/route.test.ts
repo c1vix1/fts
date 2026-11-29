@@ -42,6 +42,7 @@ describe('POST /api/opentag3d/resolve', () => {
   it('resolves OpenTag3D JSON and returns the matching filament by tagId', async () => {
     const matched = {
       id: 'fil-1',
+      userId: null,
       name: 'Polar Filament PLA Orange',
       brand: 'Polar Filament',
       material: 'PLA',
@@ -82,7 +83,7 @@ describe('POST /api/opentag3d/resolve', () => {
 
     expect(res.status).toBe(200)
     expect(mockFindFirst).toHaveBeenCalledWith({
-      where: { tagId: { in: ['PF-001'] } },
+      where: { tagId: { in: ['PF-001'] }, userId: 'test-user' },
     })
     expect(data.matchedFilament.id).toBe('fil-1')
     expect(data.filamentDraft.tagId).toBe('PF-001')

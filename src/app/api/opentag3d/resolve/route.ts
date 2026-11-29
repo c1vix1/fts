@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSession } from '@/lib/auth'
 import {
   OpenTag3DData,
   normalizeDataUrl,
@@ -60,6 +61,11 @@ async function fetchOpenTag3DWebApi(urlString: string): Promise<{ data: OpenTag3
 
 export async function POST(request: NextRequest) {
   try {
+    const user = await getSession()
+    if (!user) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+    }
+
     const body = await request.json()
     const rawPayload = typeof body?.payload === 'string' ? body.payload.trim() : ''
 
@@ -100,7 +106,7 @@ export async function POST(request: NextRequest) {
 
     const matchedFilament = candidateTagIds.length > 0
       ? await prisma.filament.findFirst({
-          where: { tagId: { in: candidateTagIds } },
+          where: { tagId: { in: candidateTagIds }, userId: user.id },
         })
       : null
 

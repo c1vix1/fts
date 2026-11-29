@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     filament: {
+      findFirst: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
@@ -13,7 +14,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 
-const mockFindUnique = vi.mocked(prisma.filament.findUnique)
+const mockFindFirst = vi.mocked(prisma.filament.findFirst)
 const mockUpdate = vi.mocked(prisma.filament.update)
 const mockDelete = vi.mocked(prisma.filament.delete)
 
@@ -28,6 +29,7 @@ describe('/api/filaments/[id]', () => {
     it('returns the filament when found', async () => {
       const filament = {
         id: 'fil-1',
+        userId: null,
         name: 'PLA Red',
         brand: 'Sunlu',
         material: 'PLA',
@@ -45,19 +47,19 @@ describe('/api/filaments/[id]', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       }
-      mockFindUnique.mockResolvedValue(filament)
+      mockFindFirst.mockResolvedValue(filament)
 
       const req = new NextRequest('http://localhost:3000/api/filaments/fil-1')
       const response = await GET(req, context('fil-1'))
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(mockFindUnique).toHaveBeenCalledWith({ where: { id: 'fil-1' } })
+      expect(mockFindFirst).toHaveBeenCalledWith({ where: { id: 'fil-1', userId: 'test-user' } })
       expect(data.id).toBe('fil-1')
     })
 
     it('returns 404 when filament is not found', async () => {
-      mockFindUnique.mockResolvedValue(null)
+      mockFindFirst.mockResolvedValue(null)
 
       const req = new NextRequest('http://localhost:3000/api/filaments/missing')
       const response = await GET(req, context('missing'))
@@ -68,7 +70,7 @@ describe('/api/filaments/[id]', () => {
     })
 
     it('returns 500 when fetch fails', async () => {
-      mockFindUnique.mockRejectedValue(new Error('DB error'))
+      mockFindFirst.mockRejectedValue(new Error('DB error'))
 
       const req = new NextRequest('http://localhost:3000/api/filaments/fil-1')
       const response = await GET(req, context('fil-1'))
@@ -83,6 +85,7 @@ describe('/api/filaments/[id]', () => {
     it('updates filament fields and returns updated record', async () => {
       const updated = {
         id: 'fil-1',
+        userId: null,
         name: 'PLA Crimson',
         brand: 'Sunlu',
         material: 'PLA',
@@ -100,6 +103,7 @@ describe('/api/filaments/[id]', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       }
+      mockFindFirst.mockResolvedValue(updated)
       mockUpdate.mockResolvedValue(updated)
 
       const req = new NextRequest('http://localhost:3000/api/filaments/fil-1', {
@@ -147,6 +151,13 @@ describe('/api/filaments/[id]', () => {
     })
 
     it('returns 500 when update fails', async () => {
+      mockFindFirst.mockResolvedValue({
+        id: 'fil-1', name: 'PLA', brand: 'Sunlu', material: 'PLA', color: 'Red',
+        userId: null,
+        colorHex: null, location: 'Storage', locationDetail: null, diameter: 1.75,
+        weight: 1000, remaining: 1000, price: null, purchaseDate: null, notes: null,
+        tagId: null, createdAt: new Date(), updatedAt: new Date(),
+      })
       mockUpdate.mockRejectedValue(new Error('Update failed'))
 
       const req = new NextRequest('http://localhost:3000/api/filaments/fil-1', {
@@ -164,8 +175,29 @@ describe('/api/filaments/[id]', () => {
 
   describe('DELETE', () => {
     it('deletes the filament and returns success', async () => {
+      mockFindFirst.mockResolvedValue({
+        id: 'fil-1',
+        userId: null,
+        name: 'PLA',
+        brand: 'Sunlu',
+        material: 'PLA',
+        color: 'Red',
+        colorHex: null,
+        location: 'Storage',
+        locationDetail: null,
+        diameter: 1.75,
+        weight: 1000,
+        remaining: 1000,
+        price: null,
+        purchaseDate: null,
+        notes: null,
+        tagId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
       mockDelete.mockResolvedValue({
         id: 'fil-1',
+        userId: null,
         name: 'PLA',
         brand: 'Sunlu',
         material: 'PLA',
@@ -197,6 +229,13 @@ describe('/api/filaments/[id]', () => {
     })
 
     it('returns 500 when delete fails', async () => {
+      mockFindFirst.mockResolvedValue({
+        id: 'fil-1', name: 'PLA', brand: 'Sunlu', material: 'PLA', color: 'Red',
+        userId: null,
+        colorHex: null, location: 'Storage', locationDetail: null, diameter: 1.75,
+        weight: 1000, remaining: 1000, price: null, purchaseDate: null, notes: null,
+        tagId: null, createdAt: new Date(), updatedAt: new Date(),
+      })
       mockDelete.mockRejectedValue(new Error('Delete failed'))
 
       const req = new NextRequest('http://localhost:3000/api/filaments/fil-1', {

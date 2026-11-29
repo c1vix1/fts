@@ -10,6 +10,7 @@ vi.mock('@/lib/prisma', () => ({
       create: vi.fn(),
     },
     filament: {
+      findFirst: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
     },
@@ -18,7 +19,7 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 const mockUsageFindMany = vi.mocked(prisma.usage.findMany)
-const mockFilamentFindUnique = vi.mocked(prisma.filament.findUnique)
+const mockFilamentFindFirst = vi.mocked(prisma.filament.findFirst)
 const mockTransaction = vi.mocked(prisma.$transaction)
 
 describe('/api/usages', () => {
@@ -35,7 +36,7 @@ describe('/api/usages', () => {
 
       expect(response.status).toBe(200)
       expect(mockUsageFindMany).toHaveBeenCalledWith({
-        where: { filamentId: 'fil-1' },
+        where: { filamentId: 'fil-1', filament: { userId: 'test-user' } },
         orderBy: { usedAt: 'desc' },
         take: 10,
         include: {
@@ -54,7 +55,7 @@ describe('/api/usages', () => {
 
       expect(response.status).toBe(200)
       expect(mockUsageFindMany).toHaveBeenCalledWith({
-        where: {},
+        where: { filament: { userId: 'test-user' } },
         orderBy: { usedAt: 'desc' },
         take: undefined,
         include: {
@@ -92,7 +93,7 @@ describe('/api/usages', () => {
     })
 
     it('returns 404 when filament does not exist', async () => {
-      mockFilamentFindUnique.mockResolvedValue(null)
+      mockFilamentFindFirst.mockResolvedValue(null)
 
       const req = new NextRequest('http://localhost:3000/api/usages', {
         method: 'POST',
@@ -107,8 +108,9 @@ describe('/api/usages', () => {
     })
 
     it('returns 400 when amount exceeds remaining filament', async () => {
-      mockFilamentFindUnique.mockResolvedValue({
+      mockFilamentFindFirst.mockResolvedValue({
         id: 'fil-1',
+        userId: null,
         name: 'PLA',
         brand: 'Sunlu',
         material: 'PLA',
@@ -140,8 +142,9 @@ describe('/api/usages', () => {
     })
 
     it('records usage and decrements remaining stock in a transaction', async () => {
-      mockFilamentFindUnique.mockResolvedValue({
+      mockFilamentFindFirst.mockResolvedValue({
         id: 'fil-1',
+        userId: null,
         name: 'PLA',
         brand: 'Sunlu',
         material: 'PLA',
@@ -170,6 +173,7 @@ describe('/api/usages', () => {
         createdAt: new Date('2026-03-01T12:00:00Z'),
         filament: {
           id: 'fil-1',
+          userId: null,
           name: 'PLA',
           brand: 'Sunlu',
           color: 'Red',

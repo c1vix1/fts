@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     usage: {
+      findFirst: vi.fn(),
       findUnique: vi.fn(),
       delete: vi.fn(),
     },
@@ -16,6 +17,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 
+const mockFindFirst = vi.mocked(prisma.usage.findFirst)
 const mockFindUnique = vi.mocked(prisma.usage.findUnique)
 const mockTransaction = vi.mocked(prisma.$transaction)
 
@@ -27,7 +29,7 @@ describe('/api/usages/[id]', () => {
   })
 
   it('returns 404 when usage record is not found', async () => {
-    mockFindUnique.mockResolvedValue(null)
+    mockFindFirst.mockResolvedValue(null)
 
     const req = new NextRequest('http://localhost:3000/api/usages/missing', {
       method: 'DELETE',
@@ -40,7 +42,7 @@ describe('/api/usages/[id]', () => {
   })
 
   it('deletes usage and restores filament remaining amount in a transaction', async () => {
-    mockFindUnique.mockResolvedValue({
+    mockFindFirst.mockResolvedValue({
       id: 'use-1',
       filamentId: 'fil-1',
       amount: 42.5,
@@ -77,7 +79,16 @@ describe('/api/usages/[id]', () => {
   })
 
   it('returns 500 when transaction fails', async () => {
-    mockFindUnique.mockRejectedValue(new Error('DB error'))
+    mockFindFirst.mockResolvedValue({
+      id: 'use-1',
+      filamentId: 'fil-1',
+      amount: 42.5,
+      project: 'Test',
+      notes: null,
+      usedAt: new Date(),
+      createdAt: new Date(),
+    })
+    mockTransaction.mockRejectedValue(new Error('DB error'))
 
     const req = new NextRequest('http://localhost:3000/api/usages/use-1', {
       method: 'DELETE',
