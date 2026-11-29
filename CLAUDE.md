@@ -85,6 +85,7 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
 - `.dockerignore` — excludes node_modules, .next, .git, .env, docs (keeps prisma/dev.db so it ships in the image).
 - `.env.example` — `DATABASE_URL="file:./dev.db"` (local) / `file:/data/dev.db` (container).
 - `.github/workflows/docker.yml` — builds & pushes to `ghcr.io` on push to main/master/tags.
+- `install.md` — step-by-step Arcane/Docker installation guide.
 - `prisma/schema.prisma` — datasource `url = env("DATABASE_URL")`.
 
 ### Pages & Components
