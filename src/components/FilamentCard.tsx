@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Filament } from '@/lib/types'
 import { formatDistanceToNow } from 'date-fns'
 import { FilamentQrModal } from './FilamentQrModal'
+import { getLocationOption, isLowStock, resolveColorHex } from '@/lib/filament-options'
 
 interface FilamentCardProps {
   filament: Filament
@@ -15,28 +16,36 @@ interface FilamentCardProps {
 export function FilamentCard({ filament, onEdit, onDelete, onSaveTagId }: FilamentCardProps) {
   const [showQr, setShowQr] = useState(false)
   const percentage = filament.weight > 0 ? Math.round((filament.remaining / filament.weight) * 100) : 0
-  const isLow = percentage < 20
+  const isLow = isLowStock(filament)
+  const location = getLocationOption(filament.location)
+  const isUsed = location.value === 'Used'
+  const swatchHex = resolveColorHex(filament.color, filament.colorHex)
+  const lastUsage = filament.usages?.[0]
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
-      <div className="p-5">
-        <div className="flex items-start justify-between mb-3">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900">{filament.name}</h3>
-            <p className="text-sm text-gray-500">{filament.brand} • {filament.material}</p>
+      <div className="p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold text-gray-900 truncate">{filament.name}</h3>
+            <p className="text-sm text-gray-500 truncate">{filament.brand} • {filament.material}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             <span
-              className={`px-2 py-1 text-xs font-medium rounded-full ${
-                isLow ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+              className={`px-2 py-1 text-xs font-medium rounded-full whitespace-nowrap ${
+                isUsed
+                  ? 'bg-gray-100 text-gray-600'
+                  : isLow
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-green-100 text-green-700'
               }`}
             >
-              {percentage}% left
+              {isUsed ? 'Used' : `${percentage}% left`}
             </span>
-            <div className="flex gap-1">
+            <div className="flex gap-0.5 sm:gap-1">
               <button
                 onClick={() => setShowQr(true)}
-                className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                 aria-label="Show OpenTag3D QR code"
                 title="OpenTag3D QR Code"
               >
@@ -46,7 +55,7 @@ export function FilamentCard({ filament, onEdit, onDelete, onSaveTagId }: Filame
               </button>
               <button
                 onClick={() => onEdit(filament)}
-                className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
                 aria-label="Edit filament"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -55,7 +64,7 @@ export function FilamentCard({ filament, onEdit, onDelete, onSaveTagId }: Filame
               </button>
               <button
                 onClick={() => onDelete(filament.id)}
-                className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                 aria-label="Delete filament"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -66,22 +75,31 @@ export function FilamentCard({ filament, onEdit, onDelete, onSaveTagId }: Filame
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="grid grid-cols-2 gap-3 mb-3">
           <div>
             <span className="text-xs text-gray-400">Color</span>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2 mt-1 min-w-0">
               <div
-                className="w-6 h-6 rounded border border-gray-300"
-                style={{ backgroundColor: filament.color.toLowerCase() }}
-                title={filament.color}
+                className="w-6 h-6 flex-shrink-0 rounded border border-gray-300"
+                style={swatchHex ? { backgroundColor: swatchHex } : undefined}
+                title={swatchHex || filament.color}
               ></div>
-              <span className="text-sm font-medium text-gray-900">{filament.color}</span>
+              <span className="text-sm font-medium text-gray-900 truncate">{filament.color}</span>
             </div>
           </div>
           <div>
             <span className="text-xs text-gray-400">Diameter</span>
             <p className="text-sm font-medium text-gray-900">{filament.diameter} mm</p>
           </div>
+        </div>
+
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className={`px-2 py-0.5 text-xs font-medium rounded ${location.badgeClass}`}>
+            {location.shortLabel}
+          </span>
+          {filament.locationDetail && (
+            <span className="text-xs text-gray-600 truncate">{filament.locationDetail}</span>
+          )}
         </div>
 
         <div className="mb-4">
@@ -92,14 +110,14 @@ export function FilamentCard({ filament, onEdit, onDelete, onSaveTagId }: Filame
           <div className="w-full bg-gray-200 rounded-full h-2">
             <div
               className={`h-2 rounded-full transition-all ${
-                isLow ? 'bg-red-500' : 'bg-blue-500'
+                isUsed ? 'bg-gray-400' : isLow ? 'bg-red-500' : 'bg-blue-500'
               }`}
-              style={{ width: `${percentage}%` }}
+              style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
             ></div>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-3 text-xs text-gray-500">
+        <div className="flex flex-wrap gap-2 text-xs text-gray-500">
           {filament.price && (
             <span className="px-2 py-0.5 bg-gray-100 rounded">
               ${filament.price.toFixed(2)}
@@ -110,15 +128,21 @@ export function FilamentCard({ filament, onEdit, onDelete, onSaveTagId }: Filame
               Bought {formatDistanceToNow(new Date(filament.purchaseDate), { addSuffix: true })}
             </span>
           )}
+          {lastUsage && (
+            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded">
+              Last used {formatDistanceToNow(new Date(lastUsage.usedAt), { addSuffix: true })}
+              {lastUsage.amount ? ` · ${lastUsage.amount.toFixed(0)}g` : ''}
+            </span>
+          )}
           {filament.tagId && (
-            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-mono">
+            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-mono truncate max-w-full">
               Tag: {filament.tagId}
             </span>
           )}
         </div>
 
         {filament.notes && (
-          <p className="mt-3 text-sm text-gray-600 bg-gray-50 p-3 rounded-lg">{filament.notes}</p>
+          <p className="mt-3 text-sm text-gray-600 bg-gray-50 p-3 rounded-lg line-clamp-3">{filament.notes}</p>
         )}
       </div>
 

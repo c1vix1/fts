@@ -6,7 +6,7 @@ This file summarizes the current architecture, completed work, known bugs, codin
 
 ## 1. Project Overview & Target Use Case
 - **Purpose**: Track 3D printing filament spools, remaining weights, print usage history, and OpenTag3D QR tags.
-- **Target Deployment**: Self-hosted **Docker** container (intended for publishing to `ghcr.io`) configured via **environment variables** (`ENV` vars) with persistent SQLite storage. *(Not yet initialized as a Git repository.)*
+- **Target Deployment**: Self-hosted **Docker** container (intended for publishing to `ghcr.io`) configured via **environment variables** (`ENV` vars) with persistent SQLite storage. *(Now initialized as a Git repository; `.next`/`prisma/dev.db` are gitignored.)*
 - **Explicit Scope Exclusion**: **No Bambu Lab integration** (per user decision).
 
 ---
@@ -31,7 +31,7 @@ npm run lint         # Run ESLint (.eslintrc.json)
 npm run typecheck    # Run tsc --noEmit
 npm test             # Run Vitest suite once (vitest run)
 npm run test:watch   # Run Vitest in watch mode
-npm run build        # Production build (fetches Google Font "Inter" at build time)
+npm run build        # Production build (self-hosted Inter font, no network fetch)
 npm run db:push      # Sync Prisma schema to SQLite and regenerate client
 npm run db:studio    # Open Prisma Studio
 ```
@@ -42,8 +42,8 @@ npm run db:studio    # Open Prisma Studio
 
 ### Database (`prisma/schema.prisma` & `src/lib/prisma.ts`)
 - **`Filament`**:
-  - `id` (cuid), `name`, `brand`, `material`, `color`, `diameter` (default `1.75`), `weight` (default `1000`), `remaining` (default `1000`), `price?`, `purchaseDate?`, `notes?`, `tagId?` (`@unique`, nullable OpenTag3D tag identifier), `createdAt`, `updatedAt`, `usages[]`.
-  - Indexes on `brand`, `material`, `color`.
+  - `id` (cuid), `name`, `brand`, `material`, `color`, `colorHex?` (resolved swatch colour), `diameter` (default `1.75`), `weight` (default `1000`), `remaining` (default `1000`), `price?`, `purchaseDate?`, `notes?`, `tagId?` (`@unique`, nullable OpenTag3D tag identifier), `location` (default `Storage` — `AMS` / `External` / `Storage` / `Used`), `locationDetail?` (zone/slot text), `createdAt`, `updatedAt`, `usages[]`.
+  - Indexes on `brand`, `material`, `color`, `location`.
   - Note: SQLite URL is currently hardcoded as `"file:./dev.db"` in `prisma/schema.prisma` — needs migration to `env("DATABASE_URL")` for Docker/ENV support.
 - **`Usage`**:
   - `id` (cuid), `filamentId` (cascade delete on `Filament`), `amount`, `project?`, `notes?`, `usedAt`, `createdAt`.
@@ -72,13 +72,19 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
   - `buildOpenTag3DJson(filament)` — Builds OpenTag3D JSON for QR generation.
   - `openTag3DToFilamentDraft(tag)` — Converts parsed tag metadata to `FilamentFormData`.
 
+### Shared options (`src/lib/filament-options.ts`)
+- `MATERIALS`, `DIAMETERS`, `FILAMENT_COLORS` (named colour → hex), `FILAMENT_LOCATIONS` (AMS / External / Storage / Used).
+- `normalizeHex`, `resolveColorHex`, `colorNameForHex`, `normalizeColorHex`, `normalizeLocation`, `normalizeLocationDetail`, `isLowStock`, `getLocationOption`, `isFilamentLocation`.
+- Used by `FilamentForm`, `FilamentCard`, the filament API routes, and `opentag3d.ts`.
+
 ### Pages & Components
-- `src/app/layout.tsx` — Root layout with `Navigation` and Google `Inter` font.
-- `src/app/page.tsx` -> `src/components/FilamentList.tsx` — Inventory dashboard, stats cards, add/edit modal (`FilamentForm.tsx`), cards (`FilamentCard.tsx`), QR modal (`FilamentQrModal.tsx`).
+- `src/app/layout.tsx` — Root layout with `Navigation` and self-hosted `Inter` font (latin + latin-ext, `next/font/local`).
+- `src/app/page.tsx` -> `src/components/FilamentList.tsx` — Inventory dashboard with search + filters (material, brand, color, location, low stock), dismissible low-stock banner, Add/Edit modal (`FilamentForm.tsx`), cards (`FilamentCard.tsx`), QR modal (`FilamentQrModal.tsx`).
 - `src/app/usage/page.tsx` — Record Usage & Usage History tabs (`UsageForm.tsx`, `UsageHistory.tsx`, Quick Record sidebar).
 - `src/app/scan/page.tsx` -> `src/components/QrScanner.tsx` — Live camera QR scanner (`jsqr`), QR image upload, paste/hardware scanner input, spool matching/linking/creation, and direct usage logging.
 - `src/components/Navigation.tsx` — Sticky top nav (`Inventory`, `Record Usage`, `Scan QR`).
 - `src/components/Modal.tsx` — Shared dialog shell: React portal into `document.body`, Escape-to-close, body scroll lock, and a bottom-sheet layout on phones. Use this for every popup (never nest a `fixed inset-0` overlay inside a `space-y-*` container).
+- `src/components/NfcControls.tsx` — Web NFC read (text/URL/`application/opentag3d` binary) and write (OpenTag3D JSON as text record) with unsupported-browser messaging.
 
 ---
 
@@ -86,14 +92,25 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
 1. **Tooling & Security Upgrade**:
    - Upgraded `next` from `14.2.0` to `14.2.35`.
    - Added `.eslintrc.json` (`next/core-web-vitals`, `next/typescript`) and fixed TypeScript form error-map types and unused `catch` bindings across API routes and components.
-   - Set up Vitest (`vitest.config.ts`, `vitest.setup.ts`) and wrote **13 test files / 52 tests** covering all API routes (mocked Prisma), OpenTag3D parsing/generation, `/scan` flow, and components.
+   - Set up Vitest (`vitest.config.ts`, `vitest.setup.ts`) and wrote **14 test files / 54 tests** covering all API routes (mocked Prisma), OpenTag3D parsing/generation, `/scan` flow, and components.
 2. **OpenTag3D QR Workflow**:
    - Added `tagId` to `Filament` schema and synced `prisma/dev.db`.
    - Built `src/lib/opentag3d.ts`, `POST /api/opentag3d/resolve`, `QrScanner.tsx`, and `/scan` page so scanning a QR tag identifies the spool (or lets you link/create one) and logs filament usage immediately.
    - Added `FilamentQrModal.tsx` on each spool card to preview/download a PNG QR code or copy OpenTag3D JSON.
    - Added auto-generated, editable `OpenTag3D Tag ID` fields (`OT3D-<MAT>-<HEX>`) in both `FilamentForm.tsx` and `FilamentQrModal.tsx`, with `409` duplicate-ID protection in the API.
+3. **Filament Inventory Overhaul & Bug Fixes**:
+   - Fixed the 3 known bugs: modal white bar (shared `Modal` portal), usage time zone (local → UTC), low-stock colour conditional.
+   - Added spool **location tracking** (`AMS` / `External` / `Storage` / `Used` + detail text) to schema, API, form, and card.
+   - Added **HEX colour support**: named swatches, `<input type="color">` picker, hex input, `colorHex` field, swatch resolution in cards/usage history/OpenTag3D JSON.
+   - Replaced the stats banner with **search + filters** (material, brand, colour, location, low stock) and a **dismissible low-stock alert banner**.
+   - Cards now show both **Bought …** and **Last used …** (inventory API includes latest usage).
+   - **Mobile polish**: hamburger nav, bottom-sheet modals, touch targets, responsive grids.
+   - **Loading resilience**: self-hosted `Inter` (no build-time fetch), 20s `AbortController` timeout + Retry button.
+   - **Popup stability**: `scrollbar-gutter: stable` + html background to prevent horizontal shift/white bar when modals open.
+   - **NFC (read + write)**: `NfcControls` component using `NDEFReader` — reads text/URL/`application/opentag3d` binary records and feeds them into the existing scan flow; writes the OpenTag3D JSON payload as a text record. Integrated into `/scan` and the QR modal, with unsupported-browser messaging.
+   - Untracked `.next`/`prisma/dev.db` and replaced the one-line `.gitignore`.
 
-*Last verified status: `npm run lint`, `npm run typecheck`, `npm test` (13 files, 52 tests), and `npm run build` all pass. Most recent session fixed all three known bugs in Section 6.*
+*Last verified status: `npm run lint`, `npm run typecheck`, `npm test` (14 files, 54 tests), and `npm run build` all pass. Recent sessions: fixed the 3 known bugs, completed the filament inventory overhaul (location tracking, HEX colours, search/filters, dismissible low-stock banner, last-used display, mobile nav, self-hosted font, client-side load timeout, popup stability), and added NFC read/write support.*
 
 ---
 
@@ -102,19 +119,21 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
 2. **Wrong Time Zone in Usage Logging** — *Fixed.* `UsageForm.tsx` seeds `usedAt` with local wall-clock time (`format(new Date(), "yyyy-MM-dd'T'HH:mm")`), validates it, and submits `new Date(usedAt).toISOString()` so the API stores the correct UTC instant for the time the user picked.
 3. **Low stock count shows red when 0** — *Fixed.* Colour is conditional: `text-red-600` only when `lowStock > 0`, otherwise `text-gray-900`.
 
+4. **First visit never finishes loading** — *Mitigated.* The dev compile could hang on the `next/font/google` Inter fetch (and stale `.next` artifacts synced through OneDrive); switched to self-hosted `Inter` via `next/font/local` and added a 20s `AbortController` timeout + Retry button in `FilamentList` so the inventory fetch can never spin forever. Also untracked `.next`/`prisma/dev.db` and replaced the one-line `.gitignore`.
+
+5. **Page shifts horizontally when a popup opens** — *Fixed.* Locking body scroll (`overflow: hidden`) removed the scrollbar and reflowed the centered content. Removed the JS `padding-right` compensation (which left a visible strip) and instead set `scrollbar-gutter: stable` plus a matching `background-color` on `html` in `globals.css`, so the gutter is always reserved and painted with the page colour. `Modal` now only toggles `overflow` on the body.
+
 ---
 
 ## 7. Planned Next Steps (Prioritized from `nextsteps.md` & `PROJECT_STATUS.md`)
 1. ~~Fix the 3 known bugs~~ — **Done** (see Section 6).
-2. **Inventory UI & Tracking Overhaul**:
-   - **Replace tracking stats banner** (`FilamentList.tsx`) with **filament search & filters** (material, brand, color, location, low stock).
-   - **Move low stock to a dismissible alert banner** (shows when `lowStock > 0`, dismissible by user).
-   - **Spool location tracking**: Add location fields on `Filament` (e.g., `In AMS`, `External`, `Storage` with Zone / Spool slot details like `Zone 1, Spool 2`, plus `Used` / empty state).
-   - **More color options with HEX codes**: Add a color picker (`<input type="color">`), HEX input, and expanded named color swatches so non-CSS color names still render accurate swatches.
-   - **Mobile-friendly polish**: Responsive spacing, touch targets, modal sizing, and navigation/scanner ergonomics on phones.
-   - **Custom Logo**: User plans to provide their own logo (`Navigation.tsx` / `public/`).
-3. **NFC Tag Support (Read & Write)**:
-   - Add Web NFC (`NDEFReader`) read & write support for `application/opentag3d` NDEF binary records (Android Chrome over HTTPS) alongside QR scanning, with clear UI messaging on unsupported browsers.
+2. **Inventory UI & Tracking Overhaul** — *Core overhaul done (location tracking, HEX colours, search/filters, dismissible low-stock banner, last-used display, mobile nav). Remaining:* NFC tag support (below), plus custom logo (provided by user) and further mobile polish.
+   - ~~Replace tracking stats banner~~ with **filament search & filters** ✅
+   - ~~Move low stock to a dismissible alert banner~~ ✅
+   - ~~Spool location tracking~~ (AMS / External / Storage / Used + detail) ✅
+   - ~~More color options with HEX codes~~ (picker + swatches + hex input) ✅
+   - ~~Mobile-friendly polish~~ (partial: nav menu, bottom-sheet modals, touch targets) — keep iterating
+3. ~~**NFC Tag Support (Read & Write)**~~ — **Done.** `NfcControls` component using `NDEFReader`: reads text/URL/`application/opentag3d` binary records into the existing scan flow; writes the OpenTag3D JSON payload as a text record. Integrated into `/scan` and the QR modal, with clear messaging on unsupported browsers.
 4. **Environment Variables & Docker Deployment (`ghcr.io`)**:
    - Switch `prisma/schema.prisma` datasource `url` to `env("DATABASE_URL")` and add `.env.example` + `.gitignore` (ignoring `.env`, `node_modules`, `.next`, `prisma/dev.db`).
    - Add `output: 'standalone'` to `next.config.js`, a production `Dockerfile`, `.dockerignore`, and `docker-compose.yml` mounting a persistent volume for SQLite (and running `prisma db push` / migrations on startup).

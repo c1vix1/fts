@@ -21,6 +21,9 @@ export function FilamentQrModal({ filament, onClose, onSaveTagId }: FilamentQrMo
   const [isSaving, setIsSaving] = useState(false)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [isWritingNfc, setIsWritingNfc] = useState(false)
+  const [nfcMessage, setNfcMessage] = useState<string | null>(null)
+  const [nfcError, setNfcError] = useState<string | null>(null)
 
   const effectiveTagId = tagIdInput.trim() || filament.id
   const payload = buildOpenTag3DJson({ ...filament, tagId: effectiveTagId })
@@ -54,6 +57,28 @@ export function FilamentQrModal({ filament, onClose, onSaveTagId }: FilamentQrMo
     setSaveMessage(null)
     setSaveError(null)
     setTagIdInput(generateOpenTag3DId(filament.material))
+  }
+
+  const handleWriteNfc = async () => {
+    if (typeof window === 'undefined' || !('NDEFReader' in window)) {
+      setNfcError('Web NFC is not supported on this device/browser.')
+      return
+    }
+    setIsWritingNfc(true)
+    setNfcMessage(null)
+    setNfcError(null)
+    try {
+      const ReaderCtor = (window as { NDEFReader?: new () => { write: (m: { records: Array<Record<string, unknown>> }, o?: { overwrite?: boolean }) => Promise<void> } }).NDEFReader
+      if (!ReaderCtor) throw new Error('Web NFC is not supported.')
+      const writer = new ReaderCtor()
+      await writer.write({ records: [{ recordType: 'text', data: payload }] }, { overwrite: true })
+      setNfcMessage('Tag written. Hold it near a reader to verify.')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'NFC write failed.'
+      setNfcError(message.includes('NotAllowed') ? 'NFC permission denied.' : message)
+    } finally {
+      setIsWritingNfc(false)
+    }
   }
 
   const handleSave = async () => {
@@ -152,6 +177,20 @@ export function FilamentQrModal({ filament, onClose, onSaveTagId }: FilamentQrMo
           >
             {copied ? 'Copied JSON' : 'Copy Tag JSON'}
           </button>
+        </div>
+
+        <div className="border-t border-gray-200 pt-4 space-y-2">
+          <p className="text-xs font-medium text-gray-600">NFC tag (Android Chrome)</p>
+          <button
+            type="button"
+            onClick={handleWriteNfc}
+            disabled={isWritingNfc}
+            className="w-full px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50 text-sm font-medium"
+          >
+            {isWritingNfc ? 'Writing…' : 'Write to NFC tag'}
+          </button>
+          {nfcMessage && <p className="text-xs text-green-700">{nfcMessage}</p>}
+          {nfcError && <p className="text-xs text-red-600">{nfcError}</p>}
         </div>
       </div>
     </Modal>

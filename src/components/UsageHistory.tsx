@@ -2,6 +2,7 @@
 
 import { Usage } from '@/lib/types'
 import { formatDistanceToNow, format } from 'date-fns'
+import { resolveColorHex } from '@/lib/filament-options'
 
 interface UsageHistoryProps {
   usages: Usage[]
@@ -34,7 +35,7 @@ export function UsageHistory({ usages, onDelete }: UsageHistoryProps) {
                 <>
                   <div
                     className="w-8 h-8 rounded border border-gray-300 flex-shrink-0"
-                    style={{ backgroundColor: usage.filament.color.toLowerCase() }}
+                    style={{ backgroundColor: resolveColorHex(usage.filament.color, usage.filament.colorHex) || usage.filament.color }}
                     title={usage.filament.color}
                   ></div>
                   <div>

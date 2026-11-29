@@ -29,6 +29,9 @@ describe('/api/filaments', () => {
           brand: 'Sunlu',
           material: 'PLA',
           color: 'Gold',
+          colorHex: null,
+          location: 'Storage',
+          locationDetail: null,
           diameter: 1.75,
           weight: 1000,
           remaining: 800,
@@ -49,6 +52,13 @@ describe('/api/filaments', () => {
       expect(response.status).toBe(200)
       expect(mockFindMany).toHaveBeenCalledWith({
         orderBy: { createdAt: 'desc' },
+        include: {
+          usages: {
+            orderBy: { usedAt: 'desc' },
+            take: 1,
+            select: { id: true, amount: true, usedAt: true },
+          },
+        },
       })
       expect(data).toHaveLength(1)
       expect(data[0].id).toBe('fil-1')
@@ -74,6 +84,9 @@ describe('/api/filaments', () => {
         brand: 'eSun',
         material: 'PLA',
         color: 'Black',
+        colorHex: null,
+        location: 'Storage',
+        locationDetail: null,
         diameter: 1.75,
         weight: 1000,
         remaining: 1000,
@@ -93,6 +106,9 @@ describe('/api/filaments', () => {
           brand: 'eSun',
           material: 'PLA',
           color: 'Black',
+          colorHex: null,
+          location: 'Storage',
+          locationDetail: null,
         }),
       })
 
@@ -106,6 +122,9 @@ describe('/api/filaments', () => {
           brand: 'eSun',
           material: 'PLA',
           color: 'Black',
+          colorHex: null,
+          location: 'Storage',
+          locationDetail: null,
           diameter: 1.75,
           weight: 1000,
           remaining: 1000,
@@ -126,6 +145,9 @@ describe('/api/filaments', () => {
         brand: 'Prusament',
         material: 'PETG',
         color: 'Blue',
+        colorHex: null,
+        location: 'Storage',
+        locationDetail: null,
         diameter: 2.85,
         weight: 2000,
         remaining: 500,
@@ -145,6 +167,9 @@ describe('/api/filaments', () => {
           brand: 'Prusament',
           material: 'PETG',
           color: 'Blue',
+          colorHex: null,
+          location: 'Storage',
+          locationDetail: null,
           diameter: 2.85,
           weight: 2000,
           remaining: 500,
@@ -164,6 +189,9 @@ describe('/api/filaments', () => {
           brand: 'Prusament',
           material: 'PETG',
           color: 'Blue',
+          colorHex: null,
+          location: 'Storage',
+          locationDetail: null,
           diameter: 2.85,
           weight: 2000,
           remaining: 500,

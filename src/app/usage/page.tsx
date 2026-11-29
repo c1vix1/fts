@@ -5,6 +5,7 @@ import { Filament, Usage } from '@/lib/types'
 import { UsageForm } from '@/components/UsageForm'
 import { UsageHistory } from '@/components/UsageHistory'
 import { Modal } from '@/components/Modal'
+import { resolveColorHex } from '@/lib/filament-options'
 
 export default function UsagePage() {
   const [filaments, setFilaments] = useState<Filament[]>([])
@@ -159,7 +160,7 @@ export default function UsagePage() {
                       <div className="flex items-center gap-2 mb-1">
                         <div
                           className="w-6 h-6 rounded border border-gray-300 flex-shrink-0"
-                          style={{ backgroundColor: filament.color.toLowerCase() }}
+                          style={{ backgroundColor: resolveColorHex(filament.color, filament.colorHex) || filament.color }}
                         ></div>
                         <span className="font-medium text-gray-900 truncate">{filament.name}</span>
                       </div>

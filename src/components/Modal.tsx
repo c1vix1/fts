@@ -18,10 +18,15 @@ const SIZES: Record<ModalSize, string> = {
   lg: 'sm:max-w-4xl',
 }
 
+// Track how many modals are open so nested/stacked dialogs only lock scroll once.
+let openModalCount = 0
+let previousBodyOverflow = ''
+
 /**
  * Shared dialog shell. Renders through a portal into document.body so parent
  * layout classes (e.g. Tailwind `space-y-*` margins) and `overflow-hidden`
- * ancestors can never offset or clip the overlay.
+ * ancestors can never offset or clip the overlay. Locks body scroll and
+ * compensates for the disappearing scrollbar so the page does not shift.
  */
 export function Modal({ title, onClose, children, size = 'md' }: ModalProps) {
   const onCloseRef = useRef(onClose)
@@ -31,15 +36,23 @@ export function Modal({ title, onClose, children, size = 'md' }: ModalProps) {
   }, [onClose])
 
   useEffect(() => {
+    if (openModalCount === 0) {
+      previousBodyOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    openModalCount += 1
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current()
     }
     document.addEventListener('keydown', handleKeyDown)
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
-      document.body.style.overflow = previousOverflow
+      openModalCount -= 1
+      if (openModalCount === 0) {
+        document.body.style.overflow = previousBodyOverflow
+      }
     }
   }, [])
 

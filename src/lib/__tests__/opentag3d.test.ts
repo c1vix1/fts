@@ -69,7 +69,8 @@ describe('opentag3d parser', () => {
     const draft = openTag3DToFilamentDraft(parsed!)
     expect(draft.brand).toBe('Sunlu')
     expect(draft.material).toBe('PLA')
-    expect(draft.color).toBe('#ffd700')
+    expect(draft.color).toBe('Gold')
+    expect(draft.colorHex).toBe('#ffd700')
     expect(draft.tagId).toBe('SUN-GOLD-001')
   })
 
@@ -143,6 +144,9 @@ describe('opentag3d parser', () => {
       brand: 'Polar',
       material: 'PLA',
       color: '#ff8800',
+      colorHex: null,
+      location: 'Storage',
+      locationDetail: null,
       diameter: 1.75,
       weight: 1000,
       remaining: 700,

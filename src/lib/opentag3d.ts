@@ -1,4 +1,5 @@
 import { Filament, FilamentFormData } from './types'
+import { resolveColorHex } from './filament-options'
 
 export interface OpenTag3DData {
   sourceFormat: 'json' | 'web_api' | 'binary' | 'url'
@@ -353,13 +354,15 @@ export function openTag3DToFilamentDraft(tag: OpenTag3DData): FilamentFormData {
     name: name || 'OpenTag3D Spool',
     brand,
     material,
-    color: tag.colorHex || tag.colorName || '#6b7280',
+    color: tag.colorName || tag.colorHex || 'Unknown',
+    colorHex: tag.colorHex,
     diameter: tag.diameter && tag.diameter > 0 ? tag.diameter : 1.75,
     weight,
     remaining,
     price: tag.price,
     notes: metaNotes.length > 0 ? metaNotes.join(' | ') : undefined,
     tagId: tag.tagId,
+    location: 'Storage',
   }
 }
 
@@ -394,10 +397,11 @@ export function buildOpenTag3DJson(filament: Filament): string {
     weight: filament.weight,
     serial: filament.tagId || filament.id,
   }
-  if (/^#[0-9a-fA-F]{6}$/.test(filament.color)) {
-    const r = parseInt(filament.color.slice(1, 3), 16)
-    const g = parseInt(filament.color.slice(3, 5), 16)
-    const b = parseInt(filament.color.slice(5, 7), 16)
+  const colorHex = resolveColorHex(filament.color, filament.colorHex)
+  if (colorHex) {
+    const r = parseInt(colorHex.slice(1, 3), 16)
+    const g = parseInt(colorHex.slice(3, 5), 16)
+    const b = parseInt(colorHex.slice(5, 7), 16)
     payload.color_1 = [r, g, b, 255]
   }
   return JSON.stringify(payload)

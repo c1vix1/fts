@@ -1,9 +1,16 @@
+export interface FilamentUsageSummary {
+  id: string
+  amount: number
+  usedAt: string
+}
+
 export interface Filament {
   id: string
   name: string
   brand: string
   material: string
   color: string
+  colorHex: string | null
   diameter: number
   weight: number
   remaining: number
@@ -11,8 +18,12 @@ export interface Filament {
   purchaseDate: string | null
   notes: string | null
   tagId: string | null
+  location: string
+  locationDetail: string | null
   createdAt: string
   updatedAt: string
+  /** Present on inventory list responses: most recent usage only. */
+  usages?: FilamentUsageSummary[]
 }
 
 export interface FilamentFormData {
@@ -20,6 +31,7 @@ export interface FilamentFormData {
   brand: string
   material: string
   color: string
+  colorHex?: string
   diameter: number
   weight: number
   remaining: number
@@ -27,6 +39,8 @@ export interface FilamentFormData {
   purchaseDate?: string
   notes?: string
   tagId?: string
+  location?: string
+  locationDetail?: string
 }
 
 export interface Usage {

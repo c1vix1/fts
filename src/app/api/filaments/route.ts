@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { generateOpenTag3DId } from '@/lib/opentag3d'
+import {
+  normalizeColorHex,
+  normalizeLocation,
+  normalizeLocationDetail,
+} from '@/lib/filament-options'
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -16,7 +21,14 @@ export async function GET(request: NextRequest) {
     const tagId = new URL(request.url).searchParams.get('tagId')
     const filaments = await prisma.filament.findMany({
       ...(tagId ? { where: { tagId } } : {}),
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
+      include: {
+        usages: {
+          orderBy: { usedAt: 'desc' },
+          take: 1,
+          select: { id: true, amount: true, usedAt: true },
+        },
+      },
     })
     return NextResponse.json(filaments)
   } catch {
@@ -44,6 +56,9 @@ export async function POST(request: NextRequest) {
         purchaseDate: body.purchaseDate ? new Date(body.purchaseDate) : null,
         notes: body.notes,
         tagId,
+        colorHex: normalizeColorHex(body.colorHex),
+        location: normalizeLocation(body.location),
+        locationDetail: normalizeLocationDetail(body.locationDetail),
       }
     })
     return NextResponse.json(filament, { status: 201 })

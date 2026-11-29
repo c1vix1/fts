@@ -6,6 +6,8 @@ import { OpenTag3DData } from '@/lib/opentag3d'
 import { QrScanner } from '@/components/QrScanner'
 import { UsageForm } from '@/components/UsageForm'
 import { FilamentForm } from '@/components/FilamentForm'
+import { NfcControls } from '@/components/NfcControls'
+import { buildOpenTag3DJson } from '@/lib/opentag3d'
 
 interface ResolveResult {
   parsed: OpenTag3DData
@@ -164,6 +166,7 @@ export default function ScanPage() {
         brand: resolveResult.filamentDraft.brand,
         material: resolveResult.filamentDraft.material,
         color: resolveResult.filamentDraft.color,
+        colorHex: resolveResult.filamentDraft.colorHex ?? resolveResult.parsed.colorHex ?? null,
         diameter: resolveResult.filamentDraft.diameter,
         weight: resolveResult.filamentDraft.weight,
         remaining: resolveResult.filamentDraft.remaining,
@@ -171,10 +174,18 @@ export default function ScanPage() {
         purchaseDate: null,
         notes: resolveResult.filamentDraft.notes ?? null,
         tagId: resolveResult.filamentDraft.tagId ?? resolveResult.parsed.tagId,
+        location: resolveResult.filamentDraft.location ?? 'Storage',
+        locationDetail: resolveResult.filamentDraft.locationDetail ?? null,
         createdAt: '',
         updatedAt: '',
       }
     : undefined
+
+  const nfcPayload = resolveResult
+    ? buildOpenTag3DJson(
+        (resolveResult.matchedFilament ?? draftInitialFilament) as Filament
+      )
+    : ''
 
   return (
     <main className="min-h-screen bg-gray-50">
@@ -203,6 +214,13 @@ export default function ScanPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
             <QrScanner onScan={handleScan} isResolving={isResolving} />
+            <div className="mt-4">
+              <NfcControls
+                payload={nfcPayload}
+                onRead={handleScan}
+                disabled={isResolving}
+              />
+            </div>
           </div>
 
           <div className="space-y-6">

@@ -8,25 +8,29 @@ datasource db {
 }
 
 model Filament {
-  id           String    @id @default(cuid())
-  name         String
-  brand        String
-  material     String
-  color        String
-  diameter     Float     @default(1.75)
-  weight       Float     @default(1000)
-  remaining    Float     @default(1000)
-  price        Float?
-  purchaseDate DateTime?
-  notes        String?
-  tagId        String?   @unique
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  usages       Usage[]
+  id             String    @id @default(cuid())
+  name           String
+  brand          String
+  material       String
+  color          String
+  colorHex       String?
+  diameter       Float     @default(1.75)
+  weight         Float     @default(1000)
+  remaining      Float     @default(1000)
+  price          Float?
+  purchaseDate   DateTime?
+  notes          String?
+  tagId          String?   @unique
+  location       String    @default("Storage")
+  locationDetail String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  usages         Usage[]
 
   @@index([brand])
   @@index([material])
   @@index([color])
+  @@index([location])
 }
 
 model Usage {

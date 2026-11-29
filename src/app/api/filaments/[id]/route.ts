@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import {
+  normalizeColorHex,
+  normalizeLocation,
+  normalizeLocationDetail,
+} from '@/lib/filament-options'
 
 export async function GET(
   request: NextRequest,
@@ -41,6 +46,14 @@ export async function PUT(
       body.purchaseDate !== undefined
         ? { purchaseDate: body.purchaseDate ? new Date(body.purchaseDate) : null }
         : {}
+    const colorHexUpdate =
+      body.colorHex !== undefined ? { colorHex: normalizeColorHex(body.colorHex) } : {}
+    const locationUpdate =
+      body.location !== undefined ? { location: normalizeLocation(body.location) } : {}
+    const locationDetailUpdate =
+      body.locationDetail !== undefined
+        ? { locationDetail: normalizeLocationDetail(body.locationDetail) }
+        : {}
     const filament = await prisma.filament.update({
       where: { id },
       data: {
@@ -55,6 +68,9 @@ export async function PUT(
         notes: body.notes,
         ...purchaseDateUpdate,
         ...tagIdUpdate,
+        ...colorHexUpdate,
+        ...locationUpdate,
+        ...locationDetailUpdate,
       }
     })
     return NextResponse.json(filament)
