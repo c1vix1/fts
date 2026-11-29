@@ -171,7 +171,7 @@ Then restart the container in Arcane.
 | Build fails: `COPY --from=builder /app/public: not found` | Ensure `public/` exists (it contains `.gitkeep`). Re-pull the repo. |
 | Container exits immediately / `prisma db push` fails | Check `DATABASE_URL` is set and `/data` is writable. Inspect logs in Arcane. |
 | `./docker-entrypoint.sh: ... .bin/prisma: not found` | Stale image cache from an older build. In Arcane: delete the cached image and **Rebuild without cache**, or run `docker compose build --no-cache && docker compose up -d`. The current Dockerfile invokes Prisma directly via `node node_modules/prisma/build/index.js`, so no `.bin/prisma` is needed. |
-| `Prisma failed to detect the libssl/openssl version` / `Could not parse schema engine response` | The Alpine image is missing OpenSSL. The Dockerfile now runs `apk add --no-cache openssl libc6-compat` and pins `binaryTargets = ["native", "linux-musl-openssl-3.0.x"]` in `schema.prisma`. Rebuild without cache. |
+| `Prisma failed to detect the libssl/openssl version` / `Could not parse schema engine response` | The base image was missing OpenSSL (or used Alpine). The Dockerfile now uses `node:20-slim` with `openssl` installed and pins `binaryTargets = ["native", "debian-openssl-3.0.x"]`. Delete the cached image and **Rebuild without cache**. |
 | `Environment variable not found: DATABASE_URL` | Add `DATABASE_URL=file:/data/dev.db` to the service environment in Arcane. |
 | Page keeps loading on first visit | First request triggers a compile; wait ~10s and refresh. If it persists, check container logs. |
 | Data lost after rebuild | Confirm the `fts_data` volume is attached (not an anonymous volume). |
