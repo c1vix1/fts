@@ -1,0 +1,1 @@
+# Keep this directory so Next.js static assets and the Dockerfile's COPY ./public succeed.
