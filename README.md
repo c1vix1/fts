@@ -1,3 +1,3 @@
-# FTS
+# Crates
 
-This is FTS(filament tracking system)
+This is a filament tracking system with QR codes

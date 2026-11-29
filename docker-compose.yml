@@ -1,0 +1,19 @@
+services:
+  fts:
+    # Replace "your-username" with your GitHub username for ghcr.io images.
+    image: ghcr.io/your-username/fts:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fts
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=file:/data/dev.db
+      - NODE_ENV=production
+    volumes:
+      - fts_data:/data
+
+volumes:
+  fts_data:

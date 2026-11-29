@@ -8,6 +8,7 @@ import { UsageForm } from '@/components/UsageForm'
 import { FilamentForm } from '@/components/FilamentForm'
 import { NfcControls } from '@/components/NfcControls'
 import { buildOpenTag3DJson } from '@/lib/opentag3d'
+import { resolveColorHex } from '@/lib/filament-options'
 
 interface ResolveResult {
   parsed: OpenTag3DData
@@ -21,6 +22,7 @@ export default function ScanPage() {
   const [resolveResult, setResolveResult] = useState<ResolveResult | null>(null)
   const [selectedLinkId, setSelectedLinkId] = useState<string>('')
   const [showCreateForm, setShowCreateForm] = useState(false)
+  const [scanView, setScanView] = useState<'info' | 'usage'>('usage')
   const [isResolving, setIsResolving] = useState(false)
   const [isLinking, setIsLinking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,6 +47,7 @@ export default function ScanPage() {
     setError(null)
     setSuccessMessage(null)
     setShowCreateForm(false)
+    setScanView('usage')
     setIsResolving(true)
 
     try {
@@ -299,29 +302,107 @@ export default function ScanPage() {
 
                 {resolveResult.matchedFilament ? (
                   <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
+                    <div className="flex items-center justify-between mb-4 gap-3">
+                      <div className="min-w-0">
                         <span className="inline-block px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700 rounded mb-1">
                           Matched Spool
                         </span>
-                        <h3 className="text-lg font-semibold text-gray-900">Log Usage for This Spool</h3>
+                        <h3 className="text-lg font-semibold text-gray-900 truncate">
+                          {resolveResult.matchedFilament.name}
+                        </h3>
                       </div>
-                      <span className="text-sm font-medium text-gray-700">
+                      <span className="text-sm font-medium text-gray-700 whitespace-nowrap">
                         {resolveResult.matchedFilament.remaining.toFixed(0)}g / {resolveResult.matchedFilament.weight.toFixed(0)}g left
                       </span>
                     </div>
 
-                    <UsageForm
-                      key={`${resolveResult.matchedFilament.id}-${resolveResult.matchedFilament.remaining}`}
-                      filaments={
-                        filaments.some(f => f.id === resolveResult.matchedFilament?.id)
-                          ? filaments
-                          : [resolveResult.matchedFilament, ...filaments]
-                      }
-                      defaultFilamentId={resolveResult.matchedFilament.id}
-                      onSubmit={handleRecordUsage}
-                      onCancel={() => setResolveResult(null)}
-                    />
+                    <div className="border-b border-gray-200 mb-4">
+                      <nav className="flex gap-4" aria-label="Scan result view">
+                        <button
+                          type="button"
+                          onClick={() => setScanView('info')}
+                          className={`px-1 py-2 border-b-2 text-sm font-medium transition-colors ${
+                            scanView === 'info'
+                              ? 'border-blue-500 text-blue-600'
+                              : 'border-transparent text-gray-500 hover:text-gray-700'
+                          }`}
+                        >
+                          Info
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setScanView('usage')}
+                          className={`px-1 py-2 border-b-2 text-sm font-medium transition-colors ${
+                            scanView === 'usage'
+                              ? 'border-blue-500 text-blue-600'
+                              : 'border-transparent text-gray-500 hover:text-gray-700'
+                          }`}
+                        >
+                          Record usage
+                        </button>
+                      </nav>
+                    </div>
+
+                    {scanView === 'info' ? (
+                      <dl className="grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                          <dt className="text-gray-400">Brand</dt>
+                          <dd className="font-medium text-gray-900">{resolveResult.matchedFilament.brand}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-gray-400">Material</dt>
+                          <dd className="font-medium text-gray-900">{resolveResult.matchedFilament.material}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-gray-400">Color</dt>
+                          <dd className="font-medium text-gray-900 flex items-center gap-2">
+                            <span
+                              className="inline-block w-4 h-4 rounded border border-gray-300"
+                              style={{
+                                backgroundColor:
+                                  resolveColorHex(resolveResult.matchedFilament.color, resolveResult.matchedFilament.colorHex) ||
+                                  resolveResult.matchedFilament.color,
+                              }}
+                            />
+                            {resolveResult.matchedFilament.color}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-gray-400">Location</dt>
+                          <dd className="font-medium text-gray-900">
+                            {resolveResult.matchedFilament.location}
+                            {resolveResult.matchedFilament.locationDetail ? ` · ${resolveResult.matchedFilament.locationDetail}` : ''}
+                          </dd>
+                        </div>
+                        {resolveResult.matchedFilament.tagId && (
+                          <div className="col-span-2">
+                            <dt className="text-gray-400">Tag ID</dt>
+                            <dd className="font-mono text-gray-900">{resolveResult.matchedFilament.tagId}</dd>
+                          </div>
+                        )}
+                        {resolveResult.matchedFilament.notes && (
+                          <div className="col-span-2">
+                            <dt className="text-gray-400">Notes</dt>
+                            <dd className="text-gray-900">{resolveResult.matchedFilament.notes}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    ) : (
+                      <>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Log Usage for This Spool</h3>
+                        <UsageForm
+                        key={`${resolveResult.matchedFilament.id}-${resolveResult.matchedFilament.remaining}`}
+                        filaments={
+                          filaments.some(f => f.id === resolveResult.matchedFilament?.id)
+                            ? filaments
+                            : [resolveResult.matchedFilament, ...filaments]
+                        }
+                        defaultFilamentId={resolveResult.matchedFilament.id}
+                        onSubmit={handleRecordUsage}
+                        onCancel={() => setResolveResult(null)}
+                      />
+                      </>
+                    )}
                   </div>
                 ) : (
                   <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-5">

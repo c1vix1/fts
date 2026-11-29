@@ -22,7 +22,36 @@ interface FilamentFormProps {
 
 type FilamentFormErrors = Partial<Record<keyof FilamentFormData, string>>
 
+const ZONE_OPTIONS: Record<string, string[]> = {
+  AMS: ['AMS 1', 'AMS 2', 'AMS 3', 'AMS 4'],
+  Storage: ['Zone 1', 'Zone 2', 'Zone 3', 'Zone 4', 'Zone 5'],
+}
+
+const SLOT_OPTIONS: Record<string, string[]> = {
+  AMS: ['Slot 1', 'Slot 2', 'Slot 3', 'Slot 4'],
+  Storage: ['Spool 1', 'Spool 2', 'Spool 3', 'Spool 4', 'Spool 5'],
+}
+
+function parseDetail(detail: string | null | undefined, location: string): { zone: string; slot: string } {
+  const zones = ZONE_OPTIONS[location] || []
+  const slots = SLOT_OPTIONS[location] || []
+  const defaultZone = zones[0] || ''
+  const defaultSlot = slots[0] || ''
+  if (!detail) return { zone: defaultZone, slot: defaultSlot }
+  const parts = detail.split(',').map(part => part.trim())
+  const zone = zones.find(option => option.toLowerCase() === (parts[0] || '').toLowerCase()) || defaultZone
+  const slot = slots.find(option => option.toLowerCase() === (parts[1] || '').toLowerCase()) || defaultSlot
+  return { zone, slot }
+}
+
+function hasDropdowns(location: string): boolean {
+  return Boolean(ZONE_OPTIONS[location] && SLOT_OPTIONS[location])
+}
+
 export function FilamentForm({ initialData, onSubmit, onCancel }: FilamentFormProps) {
+  const initialLocation = initialData?.location || 'Storage'
+  const initialParsed = parseDetail(initialData?.locationDetail, initialLocation)
+
   const [formData, setFormData] = useState<FilamentFormData>({
     name: initialData?.name || '',
     brand: initialData?.brand || '',
@@ -36,15 +65,18 @@ export function FilamentForm({ initialData, onSubmit, onCancel }: FilamentFormPr
     purchaseDate: initialData?.purchaseDate ? initialData.purchaseDate.split('T')[0] : '',
     notes: initialData?.notes || '',
     tagId: initialData ? (initialData.tagId || '') : generateOpenTag3DId('PLA'),
-    location: initialData?.location || 'Storage',
+    location: initialLocation,
     locationDetail: initialData?.locationDetail || '',
   })
+  const [zone, setZone] = useState(initialParsed.zone)
+  const [slot, setSlot] = useState(initialParsed.slot)
   const [errors, setErrors] = useState<FilamentFormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const locationOption = getLocationOption(formData.location)
   const swatchHex = resolveColorHex(formData.color, formData.colorHex)
   const pickerValue = normalizeHex(formData.colorHex) || normalizeHex(formData.color) || '#888888'
+  const usesDropdowns = hasDropdowns(formData.location || 'Storage')
 
   const validate = (): boolean => {
     const newErrors: FilamentFormErrors = {}
@@ -66,13 +98,13 @@ export function FilamentForm({ initialData, onSubmit, onCancel }: FilamentFormPr
     if (!validate()) return
     setIsSubmitting(true)
     try {
+      const locationDetail = usesDropdowns
+        ? [zone, slot].filter(Boolean).join(', ')
+        : formData.locationDetail?.trim() || undefined
       await onSubmit({
         ...formData,
         colorHex: normalizeHex(formData.colorHex) || undefined,
-        locationDetail:
-          locationOption.detailLabel && formData.locationDetail?.trim()
-            ? formData.locationDetail.trim()
-            : undefined,
+        locationDetail,
       })
     } finally {
       setIsSubmitting(false)
@@ -119,11 +151,31 @@ export function FilamentForm({ initialData, onSubmit, onCancel }: FilamentFormPr
 
   const handleLocationChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const location = e.target.value
+    const parsed = parseDetail(null, location)
+    setZone(parsed.zone)
+    setSlot(parsed.slot)
     setFormData(prev => ({
       ...prev,
       location,
-      locationDetail: getLocationOption(location).detailLabel ? prev.locationDetail : '',
+      locationDetail: '',
     }))
+  }
+
+  const handleZoneChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setZone(e.target.value)
+  }
+
+  const handleSlotChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setSlot(e.target.value)
+  }
+
+  const handleRevertOnEmpty = (field: 'locationDetail' | 'notes') => {
+    setFormData(prev => {
+      if ((prev[field] || '').trim()) return prev
+      const fallback = initialData?.[field] || ''
+      if (fallback === (prev[field] || '')) return prev
+      return { ...prev, [field]: fallback }
+    })
   }
 
   return (
@@ -281,7 +333,32 @@ export function FilamentForm({ initialData, onSubmit, onCancel }: FilamentFormPr
         </div>
 
         <div>
-          {locationOption.detailLabel ? (
+          {usesDropdowns ? (
+            <>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Zone</label>
+              <select
+                aria-label="Zone"
+                value={zone}
+                onChange={handleZoneChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-2"
+              >
+                {(ZONE_OPTIONS[formData.location || 'Storage'] || []).map(option => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
+              </select>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Spool / Slot</label>
+              <select
+                aria-label="Spool"
+                value={slot}
+                onChange={handleSlotChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {(SLOT_OPTIONS[formData.location || 'Storage'] || []).map(option => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
+              </select>
+            </>
+          ) : locationOption.detailLabel ? (
             <>
               <label htmlFor="locationDetail" className="block text-sm font-medium text-gray-700 mb-1">
                 {locationOption.detailLabel}
@@ -292,9 +369,11 @@ export function FilamentForm({ initialData, onSubmit, onCancel }: FilamentFormPr
                 name="locationDetail"
                 value={formData.locationDetail || ''}
                 onChange={handleChange}
+                onBlur={() => handleRevertOnEmpty('locationDetail')}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder={locationOption.detailPlaceholder}
               />
+              <p className="mt-1 text-xs text-gray-500">Cannot be cleared once set.</p>
             </>
           ) : (
             <p className="pt-6 text-xs text-gray-500">
@@ -412,10 +491,12 @@ export function FilamentForm({ initialData, onSubmit, onCancel }: FilamentFormPr
           name="notes"
           value={formData.notes || ''}
           onChange={handleChange}
+          onBlur={() => handleRevertOnEmpty('notes')}
           rows={3}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           placeholder="Additional notes..."
         />
+        <p className="mt-1 text-xs text-gray-500">Cannot be cleared once set.</p>
       </div>
 
       <div className="flex gap-3 pt-4">

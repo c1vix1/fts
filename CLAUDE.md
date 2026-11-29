@@ -77,6 +77,16 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
 - `normalizeHex`, `resolveColorHex`, `colorNameForHex`, `normalizeColorHex`, `normalizeLocation`, `normalizeLocationDetail`, `isLowStock`, `getLocationOption`, `isFilamentLocation`.
 - Used by `FilamentForm`, `FilamentCard`, the filament API routes, and `opentag3d.ts`.
 
+### Docker / Deployment
+- `next.config.js` — `output: 'standalone'`.
+- `Dockerfile` — multi-stage build (deps → builder → runner), non-root user, copies standalone + static + Prisma CLI for runtime `db push`.
+- `docker-entrypoint.sh` — runs `prisma db push --skip-generate` against `DATABASE_URL`, then starts `node server.js`.
+- `compose.yml` / `docker-compose.yml` - `fts` service, port 3000, named volume `fts_data` at `/data`, `DATABASE_URL=file:/data/dev.db`. Ships the existing `prisma/dev.db` into the image (volume pre-populated on first run) so current spool data is kept.
+- `.dockerignore` — excludes node_modules, .next, .git, .env, docs (keeps prisma/dev.db so it ships in the image).
+- `.env.example` — `DATABASE_URL="file:./dev.db"` (local) / `file:/data/dev.db` (container).
+- `.github/workflows/docker.yml` — builds & pushes to `ghcr.io` on push to main/master/tags.
+- `prisma/schema.prisma` — datasource `url = env("DATABASE_URL")`.
+
 ### Pages & Components
 - `src/app/layout.tsx` — Root layout with `Navigation` and self-hosted `Inter` font (latin + latin-ext, `next/font/local`).
 - `src/app/page.tsx` -> `src/components/FilamentList.tsx` — Inventory dashboard with search + filters (material, brand, color, location, low stock), dismissible low-stock banner, Add/Edit modal (`FilamentForm.tsx`), cards (`FilamentCard.tsx`), QR modal (`FilamentQrModal.tsx`).
@@ -107,6 +117,8 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
    - **Mobile polish**: hamburger nav, bottom-sheet modals, touch targets, responsive grids.
    - **Loading resilience**: self-hosted `Inter` (no build-time fetch), 20s `AbortController` timeout + Retry button.
    - **Popup stability**: `scrollbar-gutter: stable` + html background to prevent horizontal shift/white bar when modals open.
+   - **Scan result tabs**: after a scan, "Info" and "Record usage" tabs let you either inspect the spool/tag details or log usage.
+   - **Location detail as dropdowns**: AMS uses Zone (AMS 1–4) + Spool (Slot 1–4) selects; Storage uses Zone/Spool selects; External keeps a free-text field. Location detail and notes revert to their previous value if cleared (cannot be emptied once set).
    - **NFC (read + write)**: `NfcControls` component using `NDEFReader` — reads text/URL/`application/opentag3d` binary records and feeds them into the existing scan flow; writes the OpenTag3D JSON payload as a text record. Integrated into `/scan` and the QR modal, with unsupported-browser messaging.
    - Untracked `.next`/`prisma/dev.db` and replaced the one-line `.gitignore`.
 
@@ -134,9 +146,6 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
    - ~~More color options with HEX codes~~ (picker + swatches + hex input) ✅
    - ~~Mobile-friendly polish~~ (partial: nav menu, bottom-sheet modals, touch targets) — keep iterating
 3. ~~**NFC Tag Support (Read & Write)**~~ — **Done.** `NfcControls` component using `NDEFReader`: reads text/URL/`application/opentag3d` binary records into the existing scan flow; writes the OpenTag3D JSON payload as a text record. Integrated into `/scan` and the QR modal, with clear messaging on unsupported browsers.
-4. **Environment Variables & Docker Deployment (`ghcr.io`)**:
-   - Switch `prisma/schema.prisma` datasource `url` to `env("DATABASE_URL")` and add `.env.example` + `.gitignore` (ignoring `.env`, `node_modules`, `.next`, `prisma/dev.db`).
-   - Add `output: 'standalone'` to `next.config.js`, a production `Dockerfile`, `.dockerignore`, and `docker-compose.yml` mounting a persistent volume for SQLite (and running `prisma db push` / migrations on startup).
-   - Prepare repository & GitHub Actions workflow for publishing container images to `ghcr.io` once initialized as a Git repo.
+4. ~~**Environment Variables & Docker Deployment (`ghcr.io`)**~~ — **Done.** Schema uses `env("DATABASE_URL")`, `.env.example` added, `output: 'standalone'`, multi-stage `Dockerfile`, `docker-entrypoint.sh` (runtime `db push`), `compose.yml`/`docker-compose.yml` with persistent volume, `.dockerignore`, and a `ghcr.io` GitHub Actions workflow. Standalone server tested locally (page + API).
 5. **Additional Robustness (from `PROJECT_STATUS.md`)**:
    - Zod schema validation on API routes, filament detail page (`/filaments/[id]`), usage record editing, pagination, CSV/JSON export & import, and E2E tests.

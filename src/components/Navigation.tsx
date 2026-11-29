@@ -26,7 +26,7 @@ export function Navigation() {
             <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l8.25 9.75M12 3v13.5" />
             </svg>
-            <span className="text-xl font-bold text-gray-900">FTS</span>
+            <span className="text-xl font-bold text-gray-900">Crates</span>
           </Link>
 
           <div className="hidden sm:flex items-center gap-2">

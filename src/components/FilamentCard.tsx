@@ -23,7 +23,7 @@ export function FilamentCard({ filament, onEdit, onDelete, onSaveTagId }: Filame
   const lastUsage = filament.usages?.[0]
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
       <div className="p-4 sm:p-5">
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="min-w-0">
