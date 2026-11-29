@@ -46,4 +46,4 @@ RUN mkdir -p /data && chown -R nextjs:nodejs /data /app
 USER nextjs
 
 EXPOSE 3000
-ENTRYPOINT ["./docker-entrypoint.sh"]
+ENTRYPOINT ["/bin/sh", "-c", "node node_modules/prisma/build/index.js db push --skip-generate --accept-data-loss && exec node server.js"]
