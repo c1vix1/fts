@@ -18,7 +18,7 @@ compatible tool).
 ## 2. Get the source
 
 ```bash
-git clone https://github.com/<your-username>/fts.git
+git clone https://github.com/c1vix1/fts.git
 cd fts
 ```
 
@@ -83,7 +83,7 @@ image (no `build:` block):
 ```yaml
 services:
   fts:
-    image: ghcr.io/<your-username>/fts:latest
+    image: ghcr.io/c1vix1/fts:latest
     container_name: fts
     restart: unless-stopped
     ports:

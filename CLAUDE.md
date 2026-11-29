@@ -80,7 +80,7 @@ Implements OpenTag3D spec `2.004` (`https://opentag3d.info/spec.json`):
 ### Docker / Deployment
 - `next.config.js` — `output: 'standalone'`.
 - `Dockerfile` — multi-stage build (deps → builder → runner), non-root user, copies standalone + static + Prisma CLI for runtime `db push`. (Requires `public/` to exist; added `public/.gitkeep`.)
-- `docker-entrypoint.sh` — runs `prisma db push --skip-generate` against `DATABASE_URL`, then starts `node server.js`.
+- `docker-entrypoint.sh` — runs `node node_modules/prisma/build/index.js db push --skip-generate`, then starts `node server.js`.
 - `compose.yml` / `docker-compose.yml` - `fts` service, port 3000, named volume `fts_data` at `/data`, `DATABASE_URL=file:/data/dev.db`. Ships the existing `prisma/dev.db` into the image (volume pre-populated on first run) so current spool data is kept.
 - `.dockerignore` — excludes node_modules, .next, .git, .env, docs (keeps prisma/dev.db so it ships in the image).
 - `.env.example` — `DATABASE_URL="file:./dev.db"` (local) / `file:/data/dev.db` (container).
