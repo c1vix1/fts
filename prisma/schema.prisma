@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Filament {
+  id           String    @id @default(cuid())
+  name         String
+  brand        String
+  material     String
+  color        String
+  diameter     Float     @default(1.75)
+  weight       Float     @default(1000)
+  remaining    Float     @default(1000)
+  price        Float?
+  purchaseDate DateTime?
+  notes        String?
+  tagId        String?   @unique
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  usages       Usage[]
+
+  @@index([brand])
+  @@index([material])
+  @@index([color])
+}
+
+model Usage {
+  id          String   @id @default(cuid())
+  filamentId  String
+  filament    Filament @relation(fields: [filamentId], references: [id], onDelete: Cascade)
+  amount      Float
+  project     String?
+  notes       String?
+  usedAt      DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([filamentId])
+  @@index([usedAt])
+}

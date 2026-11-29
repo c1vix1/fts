@@ -1,0 +1,80 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    const filament = await prisma.filament.findUnique({ where: { id } })
+    if (!filament) {
+      return NextResponse.json({ error: 'Filament not found' }, { status: 404 })
+    }
+    return NextResponse.json(filament)
+  } catch {
+    return NextResponse.json({ error: 'Failed to fetch filament' }, { status: 500 })
+  }
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: string }).code === 'P2002'
+  )
+}
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    const body = await request.json()
+    const tagIdUpdate =
+      body.tagId !== undefined
+        ? { tagId: typeof body.tagId === 'string' && body.tagId.trim() ? body.tagId.trim() : null }
+        : {}
+    const purchaseDateUpdate =
+      body.purchaseDate !== undefined
+        ? { purchaseDate: body.purchaseDate ? new Date(body.purchaseDate) : null }
+        : {}
+    const filament = await prisma.filament.update({
+      where: { id },
+      data: {
+        name: body.name,
+        brand: body.brand,
+        material: body.material,
+        color: body.color,
+        diameter: body.diameter,
+        weight: body.weight,
+        remaining: body.remaining,
+        price: body.price,
+        notes: body.notes,
+        ...purchaseDateUpdate,
+        ...tagIdUpdate,
+      }
+    })
+    return NextResponse.json(filament)
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      return NextResponse.json({ error: 'Tag ID is already assigned to another filament' }, { status: 409 })
+    }
+    return NextResponse.json({ error: 'Failed to update filament' }, { status: 500 })
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    await prisma.filament.delete({ where: { id } })
+    return NextResponse.json({ success: true })
+  } catch {
+    return NextResponse.json({ error: 'Failed to delete filament' }, { status: 500 })
+  }
+}
