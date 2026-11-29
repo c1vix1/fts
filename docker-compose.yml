@@ -1,7 +1,7 @@
 services:
   fts:
     # Replace "your-username" with your GitHub username for ghcr.io images.
-    image: ghcr.io/your-username/fts:latest
+    image: ghcr.io/c1vix1/fts:latest
     build:
       context: .
       dockerfile: Dockerfile
