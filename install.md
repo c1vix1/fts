@@ -106,9 +106,13 @@ Then in Arcane: **Stacks → Add Stack → paste the YAML → Deploy**.
 
 Open `http://<host-ip>:3000` in your browser.
 
-- Inventory: `/`
+- `/` — login page (first run: go to `/setup` to create the admin)
+- Inventory: `/home`
 - Record usage: `/usage`
 - Scan QR / NFC: `/scan`
+- Admin (users): `/admin/users`
+
+See §9 for first-run admin setup.
 
 ---
 
@@ -144,7 +148,35 @@ The repository includes `.github/workflows/docker.yml`. To publish:
 
 ---
 
-## 9. Backing up / restoring the database
+## 9. First-run: create the admin account
+
+With a fresh (empty) database there are no users yet. **The first-admin page is `/setup`, not `/admin/users`.**
+
+1. **Apply the schema** to a brand-new `.db` file first:
+   ```bash
+   npx prisma db push
+   ```
+   - Locally: `npm run db:push`
+   - In Docker/Arcane: already run by `docker-entrypoint.sh` on container start (`prisma db push`).
+2. Open `http://<host>:3000/setup`.
+3. Create the first admin (username + password, min 6 chars). This page only works when **zero** users exist; afterwards it shows "Setup complete".
+   - `GET /api/auth/setup-allowed` returns `{"allowed":true}` only when there are no users. On a completely empty `.db` (schema not yet applied) it still returns `allowed:true`; `POST /api/auth/setup` will then require the schema to be applied first.
+   - On setup, **legacy filaments with no owner are backfilled** to this first admin.
+4. Sign in at `/`. A `fts_session` httpOnly cookie is set.
+
+**Adding more users (no public signup):**
+- Sign in as admin, go to **Users → `/admin/users`**, or
+- `POST /api/auth/users` with `{ "username", "password", "isAdmin" }` (admin only).
+- Visiting `/admin/users` while unauthenticated or as a non-admin redirects to `/setup`.
+
+**Auth details:**
+- Sessions are JWTs in an httpOnly `fts_session` cookie (30 days). Set `AUTH_SECRET` to a strong random value in production.
+- `GET /api/auth/me` returns `{ id, username, isAdmin }`; `POST /api/auth/logout` clears the session.
+- All data API routes are scoped to the signed-in user's `userId`. Unauthenticated API calls return `401`.
+
+---
+
+## 10. Backing up / restoring the database
 
 The SQLite database lives in the `fts_data` named volume at `/data/dev.db`.
 
@@ -164,7 +196,7 @@ Then restart the container in Arcane.
 
 ---
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom | Cause / Fix |
 |---|---|
@@ -180,11 +212,12 @@ Then restart the container in Arcane.
 
 ---
 
-## 11. Environment variables reference
+## 12. Environment variables reference
 
 | Variable | Default (container) | Description |
 |---|---|---|
 | `DATABASE_URL` | `file:/data/dev.db` | SQLite file path (must be inside the mounted volume for persistence). |
+| `AUTH_SECRET` | `dev-secret-change-me-in-production-please` | Secret used to sign session JWTs. **Set a strong random value in production.** |
 | `NODE_ENV` | `production` | Next.js runtime mode. |
 | `PORT` | `3000` | Port the standalone server listens on. |
 | `HOSTNAME` | `0.0.0.0` | Bind address. |

@@ -4,7 +4,7 @@ import { userCount, hashPassword, createSessionToken, setSessionCookie } from '@
 
 export async function POST(request: NextRequest) {
   try {
-    const count = await userCount()
+    const count = await userCount().catch(() => 0)
     if (count > 0) {
       return NextResponse.json({ error: 'Setup already completed' }, { status: 403 })
     }

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 
 interface AdminUser {
   id: string
@@ -10,6 +11,7 @@ interface AdminUser {
 }
 
 export default function AdminUsersPage() {
+  const router = useRouter()
   const [users, setUsers] = useState<AdminUser[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -20,11 +22,16 @@ export default function AdminUsersPage() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setIsLoading(true)
     setError(null)
     try {
       const res = await fetch('/api/auth/users')
+      if (res.status === 401 || res.status === 403) {
+        // Not signed in or not an admin. On a fresh DB, create the first admin at /setup.
+        router.push('/setup')
+        return
+      }
       if (!res.ok) throw new Error('Failed to load users (are you an admin?)')
       setUsers(await res.json())
     } catch (err: unknown) {
@@ -32,9 +39,9 @@ export default function AdminUsersPage() {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [router])
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [load])
 
   const createUser = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -126,14 +133,16 @@ export default function AdminUsersPage() {
                 className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-            <label className="inline-flex items-center gap-2 text-sm text-gray-700">
-              <input type="checkbox" checked={isAdmin} onChange={e => setIsAdmin(e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-blue-600" />
-              Admin
-            </label>
-            <button type="submit" disabled={isCreating}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium">
-              {isCreating ? 'Creating…' : 'Create user'}
-            </button>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
+              <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={isAdmin} onChange={e => setIsAdmin(e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-blue-600" />
+                Admin
+              </label>
+              <button type="submit" disabled={isCreating}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium">
+                {isCreating ? 'Creating…' : 'Create user'}
+              </button>
+            </div>
           </form>
         </div>
 

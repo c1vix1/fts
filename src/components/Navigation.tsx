@@ -22,11 +22,17 @@ export function Navigation() {
   }, [pathname])
 
   useEffect(() => {
+    let cancelled = false
     fetch('/api/auth/me')
       .then(res => (res.ok ? res.json() : null))
-      .then(data => { if (data?.username) { setUser(data.username); setIsAdmin(Boolean(data.isAdmin)) } })
-      .catch(() => {})
-  }, [])
+      .then(data => {
+        if (cancelled) return
+        if (data?.username) { setUser(data.username); setIsAdmin(Boolean(data.isAdmin)) }
+        else { setUser(null); setIsAdmin(false) }
+      })
+      .catch(() => { if (!cancelled) { setUser(null); setIsAdmin(false) } })
+    return () => { cancelled = true }
+  }, [pathname])
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' })
@@ -118,6 +124,27 @@ export function Navigation() {
               {item.name}
             </Link>
           ))}
+          {isAdmin && (
+            <Link
+              href="/admin/users"
+              className={`block px-3 py-3 rounded-lg text-base font-medium transition-colors ${
+                pathname === '/admin/users'
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              Users
+            </Link>
+          )}
+          {user && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="block w-full text-left px-3 py-3 rounded-lg text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50"
+            >
+              Sign out
+            </button>
+          )}
         </div>
       )}
     </nav>
