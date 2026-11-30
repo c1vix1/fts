@@ -34,4 +34,4 @@ yarn-error.log*
 *.tsbuildinfo
 
 # DB
-./prisma/dev.db
+prisma\dev.db
